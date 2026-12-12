@@ -170,7 +170,7 @@ export const siteConfig: SiteConfig = {
 
 			hitokoto: {
 				enable: true, // 启用一言API副标题：每次轮播切换时自动获取新句子，请求失败时显示组件内置兜底文案
-				api: "https://v1.hitokoto.cn/?c=a&c=d&c=h&c=i", // 一言API地址（c=a动画 c=d漫画 c=h哲学 c=i文学）
+				api: "https://v1.hitokoto.cn/?c=a&c=d&c=h&c=i&min_length=8&max_length=25", // 一言API地址（c=a动画 c=d漫画 c=h哲学 c=i文学；限制8~25字适配横幅）
 			},
 			typewriter: {
 				enable: true, // 启用副标题打字机效果

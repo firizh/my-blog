@@ -542,7 +542,9 @@ const hasBannerLink = !!siteConfig.banner.credit.url;
 
 	<!-- 首页文字覆盖层 -->
 	{siteConfig.banner.homeText?.enable && (
-		<div class={`banner-text-overlay absolute inset-0 z-20 flex items-center justify-center ${!showTextOverlay ? "hidden" : ""}`}>
+		<div
+			class={`banner-text-overlay pointer-events-none absolute inset-0 z-20 flex items-center justify-center ${!showTextOverlay ? "hidden" : ""}`}
+		>
 			<div class="w-4/5 lg:w-3/4 text-center mb-0">
 				<div class="flex flex-col">
 					{overlayTitle && (
@@ -550,113 +552,215 @@ const hasBannerLink = !!siteConfig.banner.credit.url;
 							{overlayTitle}
 						</h1>
 					)}
-					{(overlaySubtitle || hitokotoEnabled) && (
-						<h2
-							class="banner-subtitle text-xl lg:text-3xl text-white/90 drop-shadow-md"
-							data-hitokoto-api={hitokotoEnabled ? hitokotoApi : undefined}
-							data-hitokoto-fallback={hitokotoEnabled ? JSON.stringify(subtitlePool) : undefined}
+					{hitokotoEnabled ? (
+						<div
+							id="banner-hitokoto-box"
+							class="pointer-events-auto cursor-pointer touch-manipulation select-text mx-auto w-full max-w-[92vw] sm:max-w-xl md:max-w-3xl px-4 py-2 rounded-xl transition-colors duration-200 hover:bg-black/15 active:bg-black/25"
+							title="桌面端悬停暂停，点击切换下一句"
 						>
-							<span class="inline-block min-h-[1.2em]">
-								{typewriter ? (
-									<TypewriterText
-										text={subtitlePool.length ? subtitlePool : [""]}
-										speed={siteConfig.banner.homeText?.typewriter?.speed}
-										deleteSpeed={siteConfig.banner.homeText?.typewriter?.deleteSpeed}
-										pauseTime={siteConfig.banner.homeText?.typewriter?.pauseTime}
-									/>
-								) : (
-									subtitlePool[0] ?? ""
-								)}
-							</span>
-							{hitokotoEnabled && (
-								<div
-									id="banner-hitokoto-from"
-									class="banner-hitokoto-from mt-1 text-sm font-normal text-white/70 drop-shadow lg:text-lg lg:mt-2"
-									aria-live="polite"
-								/>
-							)}
-						</h2>
+							<h2
+								class="banner-subtitle text-white/95 drop-shadow-md text-base sm:text-xl md:text-[30px] leading-relaxed min-h-[1.5em]"
+								data-hitokoto-api={hitokotoApi}
+							>
+								<span
+									class="banner-typewriter"
+									data-speed={siteConfig.banner.homeText?.typewriter?.speed ?? 100}
+									data-delete-speed={siteConfig.banner.homeText?.typewriter?.deleteSpeed ?? 50}
+									data-pause-time={siteConfig.banner.homeText?.typewriter?.pauseTime ?? 2000}
+								></span>
+							</h2>
+							<div
+								id="banner-hitokoto-from"
+								aria-live="polite"
+								class="text-white/85 drop-shadow mt-1 text-xs sm:text-sm md:text-[18px] min-h-[1.2em]"
+							></div>
+						</div>
+					) : (
+						overlaySubtitle && (
+							<h2 class="banner-subtitle text-xl lg:text-3xl text-white/90 drop-shadow-md">
+								<span class="inline-block min-h-[1.2em]">
+									{typewriter ? (
+										<TypewriterText
+											text={subtitlePool.length ? subtitlePool : [""]}
+											speed={siteConfig.banner.homeText?.typewriter?.speed}
+											deleteSpeed={siteConfig.banner.homeText?.typewriter?.deleteSpeed}
+											pauseTime={siteConfig.banner.homeText?.typewriter?.pauseTime}
+										/>
+									) : (
+										subtitlePool[0] ?? ""
+									)}
+								</span>
+							</h2>
+						)
 					)}
 				</div>
 			</div>
 		</div>
 	)}
 
-	<!-- 一言副标题控制：监听轮播切换事件，从一言API获取随机句子（失败降级为默认文案） -->
+	<!-- 一言副标题控制：独立打字机轮播，点击切换下一句，桌面悬停/后台暂停 -->
 	{hitokotoEnabled && (
 		<script is:inline data-swup-ignore-script>
-			(function () {
-				if (window.__bannerHitokotoBound) return;
-				window.__bannerHitokotoBound = true;
+			(() => {
+				const initBannerHitokoto = () => {
+					const box = document.getElementById("banner-hitokoto-box");
+					const subtitleEl = box?.querySelector(".banner-subtitle");
+					const textEl = box?.querySelector(".banner-typewriter");
+					const fromEl = document.getElementById("banner-hitokoto-from");
+					if (!box || !subtitleEl || !textEl || !fromEl) return;
 
-				var subtitleEl = document.querySelector('.banner-subtitle');
-				if (!subtitleEl) return;
+					// 防止 Astro 客户端路由重复绑定
+					if (box.dataset.hitokotoBound === "true") return;
+					box.dataset.hitokotoBound = "true";
 
-				var api = subtitleEl.dataset.hitokotoApi || 'https://v1.hitokoto.cn/';
-				var fallback = [];
-				try { fallback = JSON.parse(subtitleEl.dataset.hitokotoFallback || '[]'); } catch (e) { fallback = []; }
-				if (!fallback.length) fallback = ['欢迎来看我的小窝'];
+					const apiUrl =
+						subtitleEl.getAttribute("data-hitokoto-api") ||
+						"https://v1.hitokoto.cn/?c=a&c=d&c=h&c=i&min_length=8&max_length=25";
+					const typeSpeed = Number(textEl.getAttribute("data-speed")) || 100;
+					const deleteSpeed =
+						Number(textEl.getAttribute("data-delete-speed")) || 50;
+					const pauseTime =
+						Number(textEl.getAttribute("data-pause-time")) || 2000;
+					const nextInterval = 6000;
 
-				var inFlight = false;        // 防止请求重叠
-				var fallbackApplied = false; // 连续失败时只降级一次，避免打字效果反复重置
+					const fallbackList = [
+						{ hitokoto: "愿你在这个世界里，也能遇到温柔的光。", from: "鱼水酱の小窝" },
+						{ hitokoto: "保持热爱，奔赴下一场山海。", from: "网络" },
+						{ hitokoto: "星光不问赶路人，时光不负有心人。", from: "网络" },
+						{ hitokoto: "代码与画笔，都是在记录喜欢的世界。", from: "鱼水酱の小窝" },
+					];
 
-				function getTypewriter() {
-					var el = subtitleEl.querySelector('.typewriter');
-					return el && el.__typewriter ? el.__typewriter : null;
-				}
+					let stepTimer = null;
+					let isPaused = false;
+					let isFetching = false;
+					let controller = null;
+					let runToken = 0;
 
-				function renderFrom(text) {
-					var fromEl = document.getElementById('banner-hitokoto-from');
-					if (!fromEl) return;
-					if (text) {
-						fromEl.textContent = '——' + text;
-						fromEl.classList.add('visible');
-					} else {
-						fromEl.textContent = '';
-						fromEl.classList.remove('visible');
+					function clearTimers() {
+						clearTimeout(stepTimer);
+						stepTimer = null;
 					}
-				}
 
-				function applySentence() {
-					if (inFlight) return;
-					inFlight = true;
-					var sep = api.indexOf('?') > -1 ? '&' : '?';
-					fetch(api + sep + '_=' + Date.now(), { cache: 'no-store' })
-						.then(function (res) {
-							if (!res.ok) throw new Error('HTTP ' + res.status);
-							return res.json();
-						})
-						.then(function (data) {
-							var sentence = data && data.hitokoto ? String(data.hitokoto).trim() : '';
-							if (!sentence) throw new Error('empty hitokoto');
-							var tw = getTypewriter();
-							if (tw) tw.setTexts([sentence]);
-							renderFrom(data.from ? String(data.from).trim() : '');
-							fallbackApplied = false;
-						})
-						.catch(function () {
-							// 请求失败：降级为默认文案并隐藏来源行
-							var tw = getTypewriter();
-							if (tw && !fallbackApplied) {
-								tw.setTexts(fallback);
-								fallbackApplied = true;
+					function wait(ms, token) {
+						return new Promise((resolve) => {
+							const check = () => {
+								if (token !== runToken) return resolve(false);
+								if (isPaused || document.hidden) {
+									stepTimer = setTimeout(check, 200);
+									return;
+								}
+								resolve(true);
+							};
+							stepTimer = setTimeout(check, ms);
+						});
+					}
+
+					async function typeAndCycle(text, from, token) {
+						fromEl.textContent = `—— ${from}`;
+						textEl.textContent = "";
+
+						// 逐字打出
+						for (let i = 1; i <= text.length; i++) {
+							if (token !== runToken) return;
+							while ((isPaused || document.hidden) && token === runToken) {
+								const ok = await wait(200, token);
+								if (!ok) return;
 							}
-							renderFrom('');
-						})
-						.finally(function () { inFlight = false; });
-				}
+							textEl.textContent = text.slice(0, i);
+							const ok = await wait(typeSpeed, token);
+							if (!ok) return;
+						}
 
-				document.addEventListener('banner:slidechange', applySentence);
+						// 桌面端：打完这句若鼠标仍悬停，则进入阅读暂停；移动端无 hover 能力，避免卡死
+						if (window.matchMedia("(hover: hover)").matches && box.matches(":hover")) {
+							isPaused = true;
+						}
 
-				// 首次加载：等待打字机实例就绪后立即获取一句
-				var tries = 0;
-				(function fetchWhenReady() {
-					if (getTypewriter() || tries++ > 20) {
-						applySentence();
-					} else {
-						setTimeout(fetchWhenReady, 100);
+						// 停留阅读（取 pauseTime 和 nextInterval 之间的合理值）
+						const readWait = Math.max(pauseTime, Math.min(nextInterval, 4000));
+						if (!(await wait(readWait, token))) return;
+
+						// 逐字删除
+						for (let i = text.length - 1; i >= 0; i--) {
+							if (token !== runToken) return;
+							textEl.textContent = text.slice(0, i);
+							const ok = await wait(deleteSpeed, token);
+							if (!ok) return;
+						}
+
+						if (token === runToken) {
+							loadNextHitokoto();
+						}
 					}
-				})();
+
+					async function loadNextHitokoto() {
+						if (isFetching || document.hidden) return;
+						isFetching = true;
+						clearTimers();
+						const currentToken = ++runToken;
+
+						if (controller) controller.abort();
+						controller = new AbortController();
+
+						try {
+							const separator = apiUrl.includes("?") ? "&" : "?";
+							const res = await fetch(`${apiUrl}${separator}_=${Date.now()}`, {
+								signal: controller.signal,
+							});
+							if (!res.ok) throw new Error(`HTTP ${res.status}`);
+							const data = await res.json();
+							const quote = data.hitokoto || fallbackList[0].hitokoto;
+							const from = data.from_who || data.from || "未知";
+							isFetching = false;
+							typeAndCycle(quote, from, currentToken);
+						} catch (err) {
+							isFetching = false;
+							if (err && err.name === "AbortError") return;
+							const pick =
+								fallbackList[Math.floor(Math.random() * fallbackList.length)];
+							typeAndCycle(pick.hitokoto, pick.from, currentToken);
+						}
+					}
+
+					// 仅桌面端鼠标悬停时暂停，避免移动端点击后卡在暂停态
+					box.addEventListener("pointerenter", (e) => {
+						if (e.pointerType === "mouse") {
+							isPaused = true;
+						}
+					});
+
+					box.addEventListener("pointerleave", (e) => {
+						if (e.pointerType === "mouse") {
+							isPaused = false;
+						}
+					});
+
+					// 点击/轻触切换下一句（划词复制时不触发）
+					box.addEventListener("click", () => {
+						const selected = window.getSelection()?.toString();
+						if (selected && selected.length > 0) return;
+						// 点击时鼠标必然停在容器上（pointerenter 已置暂停），先解除才能打出新句子
+						isPaused = false;
+						loadNextHitokoto();
+					});
+
+					// 页面切到后台或锁屏时暂停并中止未完成请求
+					document.addEventListener("visibilitychange", () => {
+						if (document.hidden) {
+							clearTimers();
+							if (controller) controller.abort();
+							isFetching = false;
+						} else if (!textEl.textContent) {
+							loadNextHitokoto();
+						}
+					});
+
+					loadNextHitokoto();
+				};
+
+				initBannerHitokoto();
+				document.addEventListener("astro:after-swap", initBannerHitokoto);
+				document.addEventListener("swup:contentReplaced", initBannerHitokoto);
 			})();
 		</script>
 	)}
@@ -756,19 +860,55 @@ const hasBannerLink = !!siteConfig.banner.credit.url;
 		font-weight: bold;
 	}
 
-	.banner-hitokoto-from {
-		display: none; /* 默认隐藏，来源数据就绪后由JS添加 visible 类显示 */
-	}
-
-	.banner-hitokoto-from.visible {
-		display: block;
-	}
-
 	.banner-subtitle {
 		text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.6);
 		animation: fadeInUp 1s ease-out 0.3s both;
 		min-height: 1.5em;
-		line-height: 1.2;
+		line-height: 1.625; /* 与 leading-relaxed 一致，保证多行时呼吸感 */
+	}
+
+	/* 一言副标题字号：限定在一言容器内，避免影响「一言关闭」时的兜底副标题 */
+	#banner-hitokoto-box .banner-subtitle {
+		font-size: 1rem; /* 手机端 */
+	}
+
+	/* 一言容器：宽度随断点增长，避免纯文字宽度导致点击区域抖动 */
+	#banner-hitokoto-box {
+		max-width: 92vw;
+	}
+
+	#banner-hitokoto-from {
+		font-size: 0.75rem; /* 手机端出处行 */
+	}
+
+	/* 三端字号/宽度的显式媒体查询：本仓库 Tailwind 产物中 md: 变体排在 sm: 之前，
+	   md:* 工具类会被 sm:* 覆盖，故此处用组件内样式保证优先级可控 */
+	@media (min-width: 640px) {
+		#banner-hitokoto-box .banner-subtitle {
+			font-size: 1.25rem; /* 平板端 */
+		}
+
+		#banner-hitokoto-box {
+			max-width: 36rem;
+		}
+
+		#banner-hitokoto-from {
+			font-size: 0.875rem;
+		}
+	}
+
+	@media (min-width: 768px) {
+		#banner-hitokoto-box .banner-subtitle {
+			font-size: 30px; /* 桌面端 */
+		}
+
+		#banner-hitokoto-box {
+			max-width: 48rem;
+		}
+
+		#banner-hitokoto-from {
+			font-size: 18px;
+		}
 	}
 
 	@keyframes fadeInUp {
