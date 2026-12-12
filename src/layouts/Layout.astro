@@ -237,6 +237,66 @@ if (siteConfig.font) {
 
 		<!-- increase the page height during page transition to prevent the scrolling animation from jumping -->
 		<div id="page-height-extend" class="hidden h-[300vh]"></div>
+
+		<!-- 后台标签页标题提示：切到后台显示「你去哪了」，回来恢复本页标题（兼容 Swup 无刷新路由） -->
+		<script is:inline>
+			(() => {
+				if (window.__titleVisibilityBound) return;
+				window.__titleVisibilityBound = true;
+
+				const AWAY_TITLE = "你去哪了( ´•︵•` )";
+				let originalTitle = document.title;
+
+				// 记录当前真实标题（后台态不覆盖）
+				const recordTitle = () => {
+					if (document.title !== AWAY_TITLE) {
+						originalTitle = document.title;
+					}
+				};
+
+				const applyAwayTitle = () => {
+					recordTitle();
+					document.title = AWAY_TITLE;
+				};
+
+				document.addEventListener("visibilitychange", () => {
+					if (document.hidden) {
+						applyAwayTitle();
+					} else {
+						document.title = originalTitle;
+					}
+				});
+
+				// Swup / Astro 路由切换完成后同步标题：
+				// 隐藏态下若换页改写了标题，立刻重新遮住；可见态则记录新页面标题
+				const onRouteEnd = () => {
+					if (document.hidden) {
+						applyAwayTitle();
+					} else {
+						recordTitle();
+					}
+				};
+				document.addEventListener("swup:contentReplaced", onRouteEnd);
+				document.addEventListener("swup:page:view", onRouteEnd);
+				document.addEventListener("astro:after-swap", onRouteEnd);
+
+				// 兜底：Swup 换页可能直接替换 <title> 节点，监听 head 变化
+				if (document.head) {
+					new MutationObserver(() => {
+						if (document.hidden) {
+							if (document.title === AWAY_TITLE) return; // 避免自触发死循环
+							applyAwayTitle();
+						} else {
+							recordTitle();
+						}
+					}).observe(document.head, {
+						childList: true,
+						subtree: true,
+						characterData: true,
+					});
+				}
+			})();
+		</script>
 	</body>
 </html>
 
