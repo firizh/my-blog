@@ -40,6 +40,9 @@ export default defineConfig({
 
 ## 📦 GitHub Pages 部署
 
+> **本仓库当前不使用此方式。** 本站由 Cloudflare Pages 自动构建部署，原先推送 `dist` 到 `pages` 分支的
+> `.github/workflows/deploy.yml` 已删除（该分支从未存在，工作流长期失败）。以下内容仅作上游模板参考。
+
 ### 自动部署 (推荐)
 
 项目已配置好 GitHub Actions 工作流，推送到 `main` 分支会自动部署。
@@ -63,7 +66,7 @@ export default defineConfig({
    - Settings → Secrets and variables → Actions → New repository secret
    - 添加 `CONTENT_REPO_URL`: `https://github.com/your-username/Mizuki-Content.git`
 
-2. **修改 `.github/workflows/deploy.yml`**:
+2. **修改 `.github/workflows/build.yml`**（原 `deploy.yml` 已删除）:
 
 取消注释环境变量部分:
 ```yaml
@@ -120,13 +123,15 @@ export default defineConfig({
 
 ### 工作流说明
 
-项目包含三个工作流:
+项目包含以下工作流:
 
 | 工作流 | 触发条件 | 功能 |
 |--------|---------|------|
 | `build.yml` | Push/PR 到 main | CI 测试，检查构建 |
-| `deploy.yml` | Push 到 main | 构建并部署到 pages 分支 |
-| `format.yml` | Push/PR | 代码格式和质量检查 |
+| `CI.yml` | Push/PR 到 master、手动触发 | Astro Check + 构建 |
+| `lint.yml` | Push/PR 到 master、手动触发 | ESLint 与类型检查 |
+
+> `deploy.yml`（构建并推送到 `pages` 分支）已删除：仓库不存在 `pages` 分支，部署由 Cloudflare Pages 完成。
 
 ---
 
@@ -537,6 +542,9 @@ jobs:
 
 **Step 4: 在代码仓库更新 GitHub Actions 工作流**
 
+> 本节沿用上游 GitHub Pages 教程的写法（以 `deploy.yml` 为例）。本仓库已删除 `deploy.yml`，
+> 如需此类触发器，请改为在 `.github/workflows/build.yml` 中添加，或直接在 Cloudflare Pages 侧配置构建钩子。
+
 编辑代码仓库的 `.github/workflows/deploy.yml`，添加 `repository_dispatch` 触发器:
 
 ```yaml
@@ -690,6 +698,8 @@ jobs:
 
 #### GitHub Actions 配置
 
+> 同上：本仓库无 `deploy.yml`，定时构建请落在 `build.yml` 或 Cloudflare Pages 的 Deploy Hook 上。
+
 在代码仓库的 `.github/workflows/deploy.yml` 中添加定时触发:
 
 ```yaml
@@ -742,7 +752,7 @@ jobs:
 结合多种方式，确保稳定性:
 
 ```yaml
-# 代码仓库 .github/workflows/deploy.yml
+# 代码仓库 .github/workflows/build.yml（原示例为 deploy.yml，本仓库已删除）
 on:
   push:
     branches:

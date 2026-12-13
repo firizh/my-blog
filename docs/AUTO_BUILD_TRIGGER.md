@@ -44,7 +44,7 @@ repository: your-username/Mizuki  # 改为你的
 
 ### Step 4: 更新代码仓库工作流
 
-编辑**代码仓库**的 `.github/workflows/deploy.yml`
+编辑**代码仓库**的 `.github/workflows/build.yml`（原文档写作 `deploy.yml`，该文件已删除）
 
 在 `on:` 部分添加:
 
@@ -98,7 +98,7 @@ git push
 ### 代码仓库未触发
 
 **检查**:
-- [ ] `.github/workflows/deploy.yml` 包含 `repository_dispatch`
+- [ ] `.github/workflows/build.yml` 包含 `repository_dispatch`（当前仓库尚未添加）
 - [ ] Event type 为 `content-updated`
 - [ ] 代码仓库 Actions 已启用
 
