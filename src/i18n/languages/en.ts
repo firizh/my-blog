@@ -354,6 +354,15 @@ export const en: Translation = {
 	[Key.pageViewsLoading]: "Loading stats...",
 	[Key.pageViewsUnavailable]: "Stats unavailable",
 
+	// Vercount views / visitors
+	[Key.viewCount]: "reads",
+	[Key.siteStatsViews]: "Views",
+	[Key.siteStatsVisitors]: "Visitors",
+
+	// Guestbook
+	[Key.guestbook]: "Guestbook",
+	[Key.guestbookSubtitle]: "Welcome! Feel free to leave a message, share your thoughts or ask any questions.",
+
 	// Layout Switch Button
 	[Key.switchToGridMode]: "Switch to Grid Mode",
 	[Key.switchToListMode]: "Switch to List Mode",

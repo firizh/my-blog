@@ -341,6 +341,15 @@ export const zh_CN: Translation = {
 	[Key.pageViewsLoading]: "统计加载中...",
 	[Key.pageViewsUnavailable]: "统计不可用",
 
+	// Vercount 浏览量 / 访客数
+	[Key.viewCount]: "次阅读",
+	[Key.siteStatsViews]: "浏览量",
+	[Key.siteStatsVisitors]: "访客数",
+
+	// 留言板
+	[Key.guestbook]: "留言板",
+	[Key.guestbookSubtitle]: "欢迎留下你的足迹～有任何建议、问题或想聊的话题，都可以在这里留言",
+
 	// 布局切换按钮
 	[Key.switchToGridMode]: "切换到网格模式",
 	[Key.switchToListMode]: "切换到列表模式",

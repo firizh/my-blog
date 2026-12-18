@@ -357,6 +357,15 @@ export const ja: Translation = {
 	[Key.pageViewsLoading]: "統計を読み込み中...",
 	[Key.pageViewsUnavailable]: "統計は利用できません",
 
+	// Vercount 閲覧数 / 訪問者数
+	[Key.viewCount]: "回閲覧",
+	[Key.siteStatsViews]: "閲覧数",
+	[Key.siteStatsVisitors]: "訪問者数",
+
+	// ゲストブック
+	[Key.guestbook]: "ゲストブック",
+	[Key.guestbookSubtitle]: "ようこそ！ご意見・ご質問など、お気軽にメッセージを残してください。",
+
 	// レイアウト切り替えボタン
 	[Key.switchToGridMode]: "グリッド表示に切り替え",
 	[Key.switchToListMode]: "リスト表示に切り替え",

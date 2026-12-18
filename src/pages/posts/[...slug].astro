@@ -2,6 +2,7 @@
 import path from "node:path";
 
 import Comment from "@components/comment/index.astro";
+import { Icon } from "astro-icon/components";
 import {
 	LastModified,
 	PostMeta,
@@ -11,6 +12,8 @@ import {
 	ShareCard,
 } from "@components/features/posts";
 import { ReadingTime, WordCount } from "@components/features/posts/atoms";
+import I18nKey from "@i18n/i18nKey";
+import { i18n } from "@i18n/translation";
 import License from "@components/misc/License.astro";
 import Markdown from "@components/misc/Markdown.astro";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
@@ -230,6 +233,22 @@ const jsonLd = {
 						minutes={remarkPluginFrontmatter.minutes}
 						variant="card"
 					/>
+				</div>
+				<!-- 本文阅读量（Vercount） -->
+				<div class="flex flex-row items-center">
+					<div
+						class="transition h-6 w-6 rounded-md bg-black/5 dark:bg-white/10 text-black/50 dark:text-white/50 flex items-center justify-center mr-2"
+					>
+						<Icon
+							name="material-symbols:visibility-outline-rounded"
+						/>
+					</div>
+					<div class="text-sm">
+						<span id="vercount_value_page_pv" class="vercount-value"
+							>--</span
+						>
+						{" " + i18n(I18nKey.viewCount)}
+					</div>
 				</div>
 			</div>
 

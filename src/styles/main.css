@@ -13,6 +13,8 @@
 @import "./banner.css";
 /* 导入骨架屏（Skeleton Shimmer）样式 */
 @import "./skeleton.css";
+/* 导入 Vercount 浏览量 / 访客数统计样式 */
+@import "./vercount.css";
 /* 加密内容样式已移除，现在直接使用非加密文章的样式 */
 
 @plugin "@tailwindcss/typography";

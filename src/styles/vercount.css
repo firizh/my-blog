@@ -1,0 +1,28 @@
+/* Vercount 浏览量 / 访客数统计 */
+
+/* 占位数字 "--"：柔和微脉冲。
+   动画限定 8 次后自然停止——即使访客 JS 被禁用或控制器未运行，
+   页面也不会永远闪烁；数据到达后由控制器添加 .vercount-loaded 立即停止。 */
+.vercount-value {
+	animation: vercount-pulse 1.8s ease-in-out 8;
+}
+
+.vercount-value.vercount-loaded {
+	animation: none;
+}
+
+@keyframes vercount-pulse {
+	0%,
+	100% {
+		opacity: 1;
+	}
+	50% {
+		opacity: 0.45;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.vercount-value {
+		animation: none;
+	}
+}

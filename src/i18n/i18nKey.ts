@@ -331,6 +331,15 @@ enum I18nKey {
 	pageViewsLoading = "pageViewsLoading",
 	pageViewsUnavailable = "pageViewsUnavailable",
 
+	// Vercount 浏览量 / 访客数
+	viewCount = "viewCount",
+	siteStatsViews = "siteStatsViews",
+	siteStatsVisitors = "siteStatsVisitors",
+
+	// 留言板
+	guestbook = "guestbook",
+	guestbookSubtitle = "guestbookSubtitle",
+
 	// 布局切换按钮
 	switchToGridMode = "switchToGridMode",
 	switchToListMode = "switchToListMode",
