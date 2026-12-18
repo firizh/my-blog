@@ -404,10 +404,13 @@ export const expressiveCodeConfig: ExpressiveCodeConfig = {
 
 export const commentConfig: CommentConfig = {
 	enable: true, // 启用评论功能。当设置为 false 时，评论组件将不会显示在文章区域。
-	system: "giscus", // 评论系统选择: "twikoo" | "giscus"
+	system: "twikoo", // 评论系统选择: "twikoo" | "giscus"
 	twikoo: {
-		envId: "https://twikoo.vercel.app",
-		lang: SITE_LANG,
+		// 自建 Twikoo 2.0 后端（Cloudflare Worker + D1），绑定自定义域名
+		envId: "https://twikoo.irisfish.qzz.io",
+		// 2.0 客户端语言别名表只认连字符（zh-cn），SITE_LANG 的下划线形式
+		// 会被判定为未知语言并回退英文，这里统一转换
+		lang: SITE_LANG.replace(/_/g, "-"),
 	},
 	giscus: {
 		repo: "firizh/blog",
