@@ -20,6 +20,8 @@ interface SkeletonState {
 	pending: Map<string, boolean>;
 	/** Swup 正处在换页过渡中（visit:start → onPageReady） */
 	swupTransition: boolean;
+	/** Swup 过渡 hook 是否已注册（异步初始化，需轮询） */
+	swupHooksBound: boolean;
 	/** 每个骨架包裹层对应的淡出定时器，便于 pend 时取消 */
 	fades: Map<HTMLElement, ReturnType<typeof setTimeout>>;
 }
@@ -51,6 +53,7 @@ export {};
 		bound: false,
 		pending: new Map(), // 容器 id -> 是否仍在等待
 		swupTransition: false,
+		swupHooksBound: false,
 		fades: new Map(),
 	};
 	window.__mizukiSkeletonState = state;
@@ -307,21 +310,41 @@ export {};
 		state.swupTransition = false;
 	}
 
+	function bindSwupHooks(): boolean {
+		if (!window.swup?.hooks) {
+			return false;
+		}
+		// 避免与模块重入 / 单例重复注册
+		if (state.swupHooksBound) {
+			return true;
+		}
+		state.swupHooksBound = true;
+		window.swup.hooks.on("visit:start", onLeave);
+		// 内容替换前显示骨架：必须在 hook 中注册，mizuki:page:loaded 太晚
+		window.swup.hooks.on("content:replace", onTransitionStart);
+		return true;
+	}
+
 	function bindOnce() {
 		if (state.bound) {
 			return;
 		}
 		state.bound = true;
 
-		// Swup 生命周期
+		// Swup 生命周期（DOM 事件作为兜底）
 		document.addEventListener("mizuki:page:loaded", onPageReady);
 		document.addEventListener("swup:contentReplaced", onPageReady);
 		window.addEventListener("popstate", onPageReady);
 
-		if (window.swup?.hooks) {
-			window.swup.hooks.on("visit:start", onLeave);
-			// 内容替换后立即评估：容器为空则显示骨架，有内容则直接收敛
-			window.swup.hooks.on("content:replace", onTransitionStart);
+		// initSwupManager 是异步的，本模块执行时 window.swup 可能尚未就绪。
+		// 轮询等待，确保过渡期骨架 hook 一定能注册上。
+		if (!bindSwupHooks()) {
+			let tries = 0;
+			const timer = window.setInterval(() => {
+				if (bindSwupHooks() || ++tries >= 50) {
+					window.clearInterval(timer);
+				}
+			}, 100);
 		}
 
 		// 离开页面前彻底清理，避免内存泄漏
