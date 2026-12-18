@@ -16,6 +16,10 @@ const config = {
 	class="twikoo-container"
 	data-twikoo-config={JSON.stringify(config)}
 >
+	<!-- 客户端脚本随 HTML 原生 defer 加载：动态注入会在页面存在挂起的
+	     外链大图时被带宽挤占，导致评论区初始化严重滞后。
+	     控制器检测到 window.twikoo 就绪即复用，无需重复下载。 -->
+	<script is:inline defer src="/assets/js/twikoo.all.min.js" id="twikoo-script-loaded"></script>
 	<!-- 评论区骨架：Twikoo 渲染完成前占位，避免评论区空白与布局跳动 -->
 	<div
 		class="mizuki-skeleton-wrapper"
