@@ -11,7 +11,11 @@ const config = {
 };
 ---
 
-<div id="twikoo-container" class="twikoo-container">
+<div
+	id="twikoo-container"
+	class="twikoo-container"
+	data-twikoo-config={JSON.stringify(config)}
+>
 	<!-- 评论区骨架：Twikoo 渲染完成前占位，避免评论区空白与布局跳动 -->
 	<div
 		class="mizuki-skeleton-wrapper"
@@ -30,194 +34,12 @@ const config = {
 	<div id="tcomment" data-skeleton-target></div>
 </div>
 
-<script is:inline define:vars={{ config }}>
-	(function () {
-		const CONTAINER_ID = "twikoo-container";
-		const MOUNT_ID = "tcomment";
-		const SCRIPT_ID = "twikoo-script-loaded";
-		const SCRIPT_URL = "/assets/js/twikoo.all.min.js";
-		const ROOT_MARGIN = "200px";
+<script>
+	// 打包模块而非内联脚本：Cloudflare Rocket Loader 会延迟内联脚本执行，
+	// 导致评论区迟迟不初始化；模块脚本不受其影响，且天然只执行一次。
+	import { initTwikooController } from "@/scripts/core/twikoo-controller";
 
-		// 全局单例：Swup 切换时本脚本会随内容重新执行，
-		// 用 window 上的状态避免重复注册监听器、重复创建 Observer。
-		const STATE_KEY = "__mizukiTwikoo";
-		const state =
-			window[STATE_KEY] ||
-			(window[STATE_KEY] = {
-				scriptPromise: null,
-				observer: null,
-				initializedPath: null,
-				bound: false,
-			});
-
-		/** 当前页面路径（去掉结尾斜杠），作为评论归属标识 */
-		function currentPath() {
-			const p = window.location.pathname;
-			return p.endsWith("/") && p.length > 1 ? p.slice(0, -1) : p;
-		}
-
-		/** 释放上一页遗留的观察器，避免内存泄漏 */
-		function releaseResources() {
-			if (state.observer) {
-				state.observer.disconnect();
-				state.observer = null;
-			}
-		}
-
-		/** 加载 Twikoo 客户端脚本（同一页面生命周期内只加载一次） */
-		function loadScript() {
-			if (state.scriptPromise) {
-				return state.scriptPromise;
-			}
-			if (typeof window.twikoo !== "undefined") {
-				state.scriptPromise = Promise.resolve();
-				return state.scriptPromise;
-			}
-			state.scriptPromise = new Promise((resolve, reject) => {
-				const existing = document.getElementById(SCRIPT_ID);
-				if (existing) {
-					existing.addEventListener("load", () => resolve(), {
-						once: true,
-					});
-					existing.addEventListener(
-						"error",
-						() => reject(new Error("Twikoo 脚本加载失败")),
-						{ once: true },
-					);
-					return;
-				}
-				const script = document.createElement("script");
-				script.id = SCRIPT_ID;
-				script.src = SCRIPT_URL;
-				script.async = true;
-				script.onload = () => resolve();
-				script.onerror = () =>
-					reject(new Error("Twikoo 脚本加载失败"));
-				document.head.appendChild(script);
-			});
-			// 失败后允许重试，避免一次网络抖动导致评论区永久不可用
-			state.scriptPromise.catch(() => {
-				state.scriptPromise = null;
-			});
-			return state.scriptPromise;
-		}
-
-		/**
-		 * 初始化评论区。
-		 * 2.0 客户端的 render() 内部会先 unmount 上一个 Vue 实例，
-		 * 因此重复调用 init 是安全的；但必须先清空挂载点，
-		 * 否则 Swup 残留的旧节点会造成评论串台。
-		 */
-		async function initTwikoo() {
-			const mount = document.getElementById(MOUNT_ID);
-			if (!mount) {
-				return;
-			}
-
-			const path = currentPath();
-			// 同一路径已初始化且节点仍在文档中，直接复用
-			if (
-				state.initializedPath === path &&
-				mount.childElementCount > 0
-			) {
-				return;
-			}
-
-			try {
-				await loadScript();
-
-				if (typeof window.twikoo === "undefined") {
-					console.warn("[Twikoo] 客户端脚本未就绪");
-					return;
-				}
-
-				// 清空挂载点，确保不残留上一页的评论 DOM
-				mount.innerHTML = "";
-
-				await window.twikoo.init({
-					...config,
-					// 始终以当前 URL 为准，避免 A→B 切换后仍用 A 的标识
-					path: path,
-					el: "#" + MOUNT_ID,
-				});
-
-				state.initializedPath = path;
-				document.documentElement.setAttribute(
-					"data-twikoo-path",
-					path,
-				);
-
-				// 渲染完成：移除评论区骨架
-				window.__mizukiSkeleton?.resolve(mount);
-			} catch (error) {
-				console.error("[Twikoo] 初始化失败:", error);
-			}
-		}
-
-		/** 进入视口附近时才真正初始化，缩短首屏开销 */
-		function observeAndInit() {
-			const container = document.getElementById(CONTAINER_ID);
-			if (!container) {
-				return;
-			}
-
-			releaseResources();
-
-			if (!("IntersectionObserver" in window)) {
-				initTwikoo();
-				return;
-			}
-
-			state.observer = new IntersectionObserver(
-				(entries) => {
-					if (entries[0]?.isIntersecting) {
-						releaseResources();
-						initTwikoo();
-					}
-				},
-				{ rootMargin: ROOT_MARGIN },
-			);
-			state.observer.observe(container);
-		}
-
-		/** 页面就绪（含直接打开、刷新、前进后退）后触发 */
-		function onPageReady() {
-			// Swup 的 page:view 之后 DOM 已替换，重置路径标记以便重新初始化
-			state.initializedPath = null;
-			observeAndInit();
-		}
-
-		/** 全局监听只注册一次，避免多次导航叠加监听器 */
-		function bindGlobalListeners() {
-			if (state.bound) {
-				return;
-			}
-			state.bound = true;
-
-			// 项目约定的页面就绪事件（Swup page:view 后派发）
-			document.addEventListener("mizuki:page:loaded", onPageReady);
-			// 浏览器前进/后退（Swup 未接管时兜底）
-			window.addEventListener("popstate", onPageReady);
-
-			// 离开页面前释放观察器
-			window.addEventListener("beforeunload", releaseResources);
-
-			// 导航开始即卸载上一页资源，避免旧评论区继续可见
-			if (window.swup?.hooks) {
-				window.swup.hooks.on("visit:start", releaseResources);
-			}
-		}
-
-		bindGlobalListeners();
-
-		if (document.readyState === "loading") {
-			document.addEventListener("DOMContentLoaded", onPageReady, {
-				once: true,
-			});
-		} else {
-			onPageReady();
-		}
-	})();
+	initTwikooController();
 </script>
 
 <style>
