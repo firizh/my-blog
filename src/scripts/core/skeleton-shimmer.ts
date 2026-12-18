@@ -22,6 +22,9 @@ interface SkeletonState {
 	swupTransition: boolean;
 	/** Swup 过渡 hook 是否已注册（异步初始化，需轮询） */
 	swupHooksBound: boolean;
+	/** 容器替换观察器是否已绑定 */
+	containerObserverBound: boolean;
+	containerObserver: MutationObserver | null;
 	/** 每个骨架包裹层对应的淡出定时器，便于 pend 时取消 */
 	fades: Map<HTMLElement, ReturnType<typeof setTimeout>>;
 }
@@ -54,6 +57,8 @@ export {};
 		pending: new Map(), // 容器 id -> 是否仍在等待
 		swupTransition: false,
 		swupHooksBound: false,
+		containerObserverBound: false,
+		containerObserver: null,
 		fades: new Map(),
 	};
 	window.__mizukiSkeletonState = state;
@@ -325,19 +330,47 @@ export {};
 		return true;
 	}
 
+	/**
+	 * 观察 #swup-container 内容替换：不依赖 Swup hook 注册时机（initSwupManager 异步，
+	 * 且 mizuki:page:loaded 只在有评论容器的页面派发，主页/归档页收不到）。
+	 *  URL 变化时立即 pend 过渡骨架，DOM 替换完成后再收敛。
+	 */
+	function bindContainerObserver() {
+		const host = document.getElementById("swup-container");
+		if (!host || state.containerObserverBound) {
+			return;
+		}
+		state.containerObserverBound = true;
+		let lastPath = window.location.pathname;
+		state.containerObserver = new MutationObserver(() => {
+			const path = window.location.pathname;
+			if (path === lastPath) {
+				return;
+			}
+			lastPath = path;
+			// URL 已变、新 DOM 正在替换：显示过渡骨架并登记收敛判定
+			onLeave();
+			onTransitionStart();
+			onPageReady();
+		});
+		state.containerObserver.observe(host, { childList: true, subtree: true });
+	}
+
 	function bindOnce() {
 		if (state.bound) {
 			return;
 		}
 		state.bound = true;
 
-		// Swup 生命周期（DOM 事件作为兜底）
+		// Swup 生命周期（DOM 事件兜底）
 		document.addEventListener("mizuki:page:loaded", onPageReady);
-		document.addEventListener("swup:contentReplaced", onPageReady);
-		window.addEventListener("popstate", onPageReady);
+		window.addEventListener("popstate", () => {
+			onTransitionStart();
+			onPageReady();
+		});
 
 		// initSwupManager 是异步的，本模块执行时 window.swup 可能尚未就绪。
-		// 轮询等待，确保过渡期骨架 hook 一定能注册上。
+		// 轮询等待 hook 注册；同时用容器观察器兜底，覆盖无评论容器的页面。
 		if (!bindSwupHooks()) {
 			let tries = 0;
 			const timer = window.setInterval(() => {
@@ -346,6 +379,15 @@ export {};
 				}
 			}, 100);
 		}
+		bindContainerObserver();
+		// 容器可能延迟插入，轮询补绑
+		let hostTries = 0;
+		const hostTimer = window.setInterval(() => {
+			bindContainerObserver();
+			if (state.containerObserverBound || ++hostTries >= 50) {
+				window.clearInterval(hostTimer);
+			}
+		}, 100);
 
 		// 离开页面前彻底清理，避免内存泄漏
 		window.addEventListener("beforeunload", () => {
