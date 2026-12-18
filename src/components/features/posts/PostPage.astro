@@ -16,41 +16,53 @@ const defaultLayout = siteConfig.postListLayout.defaultMode || "list";
 const initialLayoutClass = defaultLayout === "grid" ? "grid-mode" : "list-mode";
 ---
 
-<!-- 文章列表骨架：仅在容器为空（Swup 切换过程）时显示，SSR 直出内容不闪烁 -->
-<div
-	class="mizuki-skeleton-wrapper"
-	data-skeleton-for="post-list-container"
-	aria-hidden="true"
-	hidden
->
-	<div class="mizuki-skeleton-group">
-		{[0, 1, 2].map(() => (
-			<div class="mizuki-skeleton-card">
-				<div class="mizuki-skeleton mizuki-skeleton--title mizuki-skeleton--line-short"></div>
-				<div class="mizuki-skeleton mizuki-skeleton--text mizuki-skeleton--line"></div>
-				<div class="mizuki-skeleton mizuki-skeleton--text mizuki-skeleton--line"></div>
-				<div class="mizuki-skeleton mizuki-skeleton--text mizuki-skeleton--line-short"></div>
-			</div>
-		))}
+<!-- 文章列表骨架：Swup 切页过渡期间覆盖显示，SSR 直开不遮挡。
+     X 同款：圆角缩略图 + 标题/摘要横条 + 底部元信息短条 -->
+<div class="relative">
+	<div
+		class="mizuki-skeleton-wrapper mizuki-skeleton-overlay"
+		data-skeleton-for="post-list-container"
+		data-skeleton-transition
+		aria-hidden="true"
+		hidden
+	>
+		<div class="mizuki-skeleton-group">
+			{[0, 1, 2].map(() => (
+				<div class="mizuki-skeleton-card">
+					<div class="mizuki-skeleton-post">
+						<div class="mizuki-skeleton mizuki-skeleton-post__media"></div>
+						<div class="mizuki-skeleton-post__body">
+							<div class="mizuki-skeleton mizuki-skeleton--title mizuki-skeleton--line-short"></div>
+							<div class="mizuki-skeleton mizuki-skeleton--text mizuki-skeleton--line"></div>
+							<div class="mizuki-skeleton mizuki-skeleton--text mizuki-skeleton--line-short"></div>
+							<div class="mizuki-skeleton-post__meta">
+								<div class="mizuki-skeleton"></div>
+								<div class="mizuki-skeleton"></div>
+							</div>
+						</div>
+					</div>
+				</div>
+			))}
+		</div>
 	</div>
-</div>
 
-<div
-	id="post-list-container"
-	class={`transition-all duration-500 ease-in-out rounded-[var(--radius-large)] bg-[var(--card-bg)] md:bg-transparent mb-4 ${initialLayoutClass}`}
-	data-default-layout={defaultLayout}
-	data-both-sidebars={hasRightSidebars}
-	data-skeleton-target
->
-	{
-		page.data.map((entry, index) => (
-			<PostCard
-				entry={entry}
-				class:list="onload-animation"
-				style={`--i: ${index}; --interval: 50ms;`}
-			/>
-		))
-	}
+	<div
+		id="post-list-container"
+		class={`mizuki-skeleton-content transition-all duration-500 ease-in-out rounded-[var(--radius-large)] bg-[var(--card-bg)] md:bg-transparent mb-4 ${initialLayoutClass}`}
+		data-default-layout={defaultLayout}
+		data-both-sidebars={hasRightSidebars}
+		data-skeleton-target
+	>
+		{
+			page.data.map((entry, index) => (
+				<PostCard
+					entry={entry}
+					class:list="onload-animation"
+					style={`--i: ${index}; --interval: 50ms;`}
+				/>
+			))
+		}
+	</div>
 </div>
 
 <script>

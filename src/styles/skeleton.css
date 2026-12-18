@@ -99,6 +99,72 @@
 	background-color: var(--card-bg, transparent);
 }
 
+/* X 同款主页文章卡片：圆角缩略图 + 标题/摘要横条 + 底部元信息短条 */
+.mizuki-skeleton-post {
+	display: flex;
+	gap: 1rem;
+	align-items: flex-start;
+}
+
+.mizuki-skeleton-post__media {
+	flex: 0 0 8rem;
+	width: 8rem;
+	height: 6rem;
+	border-radius: 0.75rem;
+}
+
+.mizuki-skeleton-post__body {
+	flex: 1 1 auto;
+	display: flex;
+	flex-direction: column;
+	gap: 0.625rem;
+	min-width: 0;
+}
+
+.mizuki-skeleton-post__meta {
+	display: flex;
+	gap: 0.75rem;
+}
+
+.mizuki-skeleton-post__meta > .mizuki-skeleton {
+	width: 4rem;
+	height: 0.75rem;
+}
+
+@media (min-width: 768px) {
+	.mizuki-skeleton-post__media {
+		flex-basis: 11rem;
+		width: 11rem;
+		height: 7rem;
+	}
+}
+
+/* 归档时间线骨架：年份 + 多行条目横条 */
+.mizuki-skeleton-timeline__year {
+	width: 4rem;
+	height: 1.5rem;
+	margin-bottom: 1.25rem;
+}
+
+.mizuki-skeleton-timeline__row {
+	display: flex;
+	align-items: center;
+	gap: 1rem;
+	margin-bottom: 1rem;
+}
+
+.mizuki-skeleton-timeline__dot {
+	flex: 0 0 0.75rem;
+	width: 0.75rem;
+	height: 0.75rem;
+	border-radius: 9999px;
+}
+
+.mizuki-skeleton-timeline__line {
+	height: 0.875rem;
+	border-radius: 0.375rem;
+}
+
 /* 评论区骨架 */
 .mizuki-skeleton-comment {
 	padding: 1.5rem;
@@ -107,17 +173,40 @@
 }
 
 /* ---------- 显隐切换 ---------- */
+.mizuki-skeleton-wrapper {
+	/* 骨架淡出：与控制器 FADE_MS(240ms) 对齐 */
+	transition: opacity 0.24s ease-out;
+}
+
+.mizuki-skeleton-wrapper--hiding {
+	opacity: 0;
+	pointer-events: none;
+}
+
 .mizuki-skeleton-wrapper[hidden] {
 	display: none !important;
 }
 
-/* 内容就绪后淡入，避免骨架与内容切换时的闪跳 */
+/* 覆盖模式：Swup 过渡期间骨架覆盖在内容之上（内容仍在 DOM 中加载图片）。
+   父容器需 position: relative；不透明底色避免透视到下方的真实内容。 */
+.mizuki-skeleton-overlay {
+	position: absolute;
+	inset: 0;
+	z-index: 5;
+	background-color: var(--page-bg, transparent);
+	border-radius: var(--radius-large, 0.75rem);
+	padding-top: 0.25rem;
+}
+
+/* 内容就绪后淡出，避免骨架与内容切换时的闪跳；
+   visibility 切换保留布局盒子，使封面图能继续加载。 */
 .mizuki-skeleton-content {
 	transition: opacity 0.2s ease-out;
 }
 
 .mizuki-skeleton-content[data-skeleton-pending="true"] {
 	opacity: 0;
+	visibility: hidden;
 }
 
 /* ---------- 降低动态效果 ---------- */
@@ -133,6 +222,11 @@
 	}
 
 	.mizuki-skeleton-content {
+		transition: none;
+	}
+
+	.mizuki-skeleton-wrapper,
+	.mizuki-skeleton-wrapper--hiding {
 		transition: none;
 	}
 }

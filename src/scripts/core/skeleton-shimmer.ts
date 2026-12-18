@@ -18,6 +18,10 @@ interface SkeletonState {
 	timers: Set<ReturnType<typeof setTimeout>>;
 	bound: boolean;
 	pending: Map<string, boolean>;
+	/** Swup 正处在换页过渡中（visit:start → onPageReady） */
+	swupTransition: boolean;
+	/** 每个骨架包裹层对应的淡出定时器，便于 pend 时取消 */
+	fades: Map<HTMLElement, ReturnType<typeof setTimeout>>;
 }
 
 declare global {
@@ -37,6 +41,8 @@ export {};
 
 (function () {
 	const FALLBACK_MS = 8000;
+	/** 骨架淡出时长，需与 CSS 中 .mizuki-skeleton-wrapper--hiding 的 transition 对齐 */
+	const FADE_MS = 240;
 
 	// ---------- 全局单例状态 ----------
 	const state: SkeletonState = window.__mizukiSkeletonState ?? {
@@ -44,6 +50,8 @@ export {};
 		timers: new Set(),
 		bound: false,
 		pending: new Map(), // 容器 id -> 是否仍在等待
+		swupTransition: false,
+		fades: new Map(),
 	};
 	window.__mizukiSkeletonState = state;
 
@@ -84,15 +92,27 @@ export {};
 		return null;
 	}
 
-	/** 标记内容已就绪：移除对应骨架 */
+	/** 标记内容已就绪：平滑淡出后移除对应骨架 */
 	function resolve(container: HTMLElement | null) {
 		if (!container || !container.isConnected) {
 			return;
 		}
 		const wrapper = wrapperOf(container);
-		if (wrapper) {
-			wrapper.hidden = true;
-			wrapper.setAttribute("aria-hidden", "true");
+		if (wrapper && !wrapper.hidden) {
+			// 先淡出，再真正隐藏，避免骨架与内容切换时的闪跳
+			wrapper.classList.add("mizuki-skeleton-wrapper--hiding");
+			const existing = state.fades.get(wrapper);
+			if (existing) {
+				clearTimeout(existing);
+				state.timers.delete(existing);
+			}
+			const fade = later(() => {
+				state.fades.delete(wrapper);
+				wrapper.hidden = true;
+				wrapper.setAttribute("aria-hidden", "true");
+				wrapper.classList.remove("mizuki-skeleton-wrapper--hiding");
+			}, FADE_MS);
+			state.fades.set(wrapper, fade);
 		}
 		container.removeAttribute("data-skeleton-pending");
 		state.pending.delete(container.id);
@@ -105,13 +125,31 @@ export {};
 		}
 		const wrapper = wrapperOf(container);
 		if (wrapper) {
+			// 取消进行中的淡出，确保骨架立即重新可见（快速来回切页场景）
+			const fade = state.fades.get(wrapper);
+			if (fade) {
+				clearTimeout(fade);
+				state.timers.delete(fade);
+				state.fades.delete(wrapper);
+			}
+			wrapper.classList.remove("mizuki-skeleton-wrapper--hiding");
 			wrapper.hidden = false;
 			wrapper.removeAttribute("aria-hidden");
 		}
 		container.setAttribute("data-skeleton-pending", "true");
 		state.pending.set(container.id, true);
 
-		// 8 秒兜底：防止骨架永久显示
+		// 懒加载场景下 pend 可能发生在 observeAll 之后（如 Twikoo 滚动触发），
+		// 这里补挂该容器的观察，确保 Tk DOM 落地时能触发 check。
+		if (state.observer) {
+			state.observer.observe(container, {
+				childList: true,
+				subtree: true,
+				attributes: false,
+			});
+		}
+
+		// 8 秒兜底：防止骨架永久显示（每次 pend 重置）
 		const key = container.id;
 		later(() => {
 			resolve(document.getElementById(key));
@@ -123,10 +161,12 @@ export {};
 	 * 判定容器内容是否已加载完成。
 	 */
 	function isContentReady(container: HTMLElement): boolean {
-		// 评论区：等待 Twikoo 渲染出实际节点
+		// 评论区：必须等 Twikoo 真正渲染出列表或提交框，不能只看 childElementCount。
+		// Twikoo 的 init() 可能在 DOM 落地前就 resolve，仅凭子节点数会提前隐藏骨架，
+		// 造成「#tcomment 仍为空 → 骨架已消失」的空白闪烁。
 		if (container.id === "tcomment") {
 			return Boolean(
-				container.querySelector(".tk-comments, .tk-submit, .tk-row"),
+				container.querySelector(".tk-comments, .tk-submit"),
 			);
 		}
 		// 列表 / 文章：至少有一个子节点
@@ -134,20 +174,26 @@ export {};
 	}
 
 	/**
-	 * 容器内图片是否全部收敛（成功或失败都算就绪）。
-	 * 懒加载图片在进入视口前可能尚未开始请求，此时不阻塞。
+	 * 容器内图片是否收敛（成功 / 失败都算就绪）。
+	 * 视口内（含下方一屏预加载区）的封面图必须等 complete，
+	 * 避免骨架在封面加载完成前就消失；视口外的懒加载图不阻塞。
 	 */
 	function imagesSettled(container: HTMLElement): boolean {
 		const imgs = Array.from(container.querySelectorAll("img"));
 		if (imgs.length === 0) {
 			return true;
 		}
-		return imgs.every(
-			(img) =>
-				img.complete ||
-				img.getAttribute("loading") === "lazy" ||
-				img.dataset.src !== undefined,
-		);
+		const nearViewportBottom = window.innerHeight + 300;
+		return imgs.every((img) => {
+			if (img.complete) {
+				return true;
+			}
+			// 视口下方一屏之外的图片尚未开始请求，不阻塞骨架收敛
+			if (img.getBoundingClientRect().top > nearViewportBottom) {
+				return true;
+			}
+			return false;
+		});
 	}
 
 	/** 检查容器并在就绪时移除骨架 */
@@ -205,17 +251,19 @@ export {};
 	}
 
 	// ---------- 生命周期 ----------
-	/** 页面切换开始：清理上一页资源 */
+	/** Swup 导航开始：标记过渡中，准备展示骨架 */
 	function onLeave() {
+		state.swupTransition = true;
 		clearTimers();
 		disconnectObserver();
 		state.pending.clear();
 	}
 
 	/**
-	 * Swup 过渡期间显示骨架。
-	 * 仅在容器为空（内容尚未替换完成）时占位，
-	 * 避免对 SSR 直出内容造成闪烁。
+	 * Swup 内容替换前显示骨架：
+	 * - 带 data-skeleton-transition 的容器（主页列表 / 归档时间线）强制覆盖显示，
+	 *   直到内容 + 视口内封面图就绪；
+	 * - 评论容器若未渲染出 tk 节点也显示骨架。
 	 */
 	function onTransitionStart() {
 		const targets = document.querySelectorAll<HTMLElement>(
@@ -225,20 +273,15 @@ export {};
 			if (!el.id) {
 				continue;
 			}
-			// 内容仍在（SSR 直出）时不显示骨架，避免闪烁
-			if (isContentReady(el)) {
-				continue;
+			if (el.hasAttribute("data-skeleton-transition") || !isContentReady(el)) {
+				pend(el);
 			}
-			pend(el);
 		}
 		observeAll();
 	}
 
-	/** 页面就绪：重新登记骨架目标 */
+	/** 页面就绪：登记骨架目标并尝试收敛 */
 	function onPageReady() {
-		clearTimers();
-		state.pending.clear();
-
 		const targets = document.querySelectorAll<HTMLElement>(
 			"[data-skeleton-target]",
 		);
@@ -246,6 +289,14 @@ export {};
 			if (!el.id) {
 				continue;
 			}
+			// 过渡型容器：等内容与图片真正就绪后再淡出
+			if (el.hasAttribute("data-skeleton-transition")) {
+				if (state.swupTransition) {
+					check(el);
+				}
+				continue;
+			}
+			// 首次直开 / 其他容器：内容未就绪才显示骨架，就绪则直接收敛
 			if (isContentReady(el)) {
 				resolve(el);
 			} else {
@@ -253,6 +304,7 @@ export {};
 			}
 		}
 		observeAll();
+		state.swupTransition = false;
 	}
 
 	function bindOnce() {

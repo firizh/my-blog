@@ -41,11 +41,38 @@ const categories = [
 		import("../scripts/right-sidebar-layout.js");
 	</script>
 
-	<!-- 修复：补全缺失的 tags 和 categories 属性 -->
-	<ArchivePanel
-		sortedPosts={posts}
-		tags={tags}
-		categories={categories}
-		client:only="svelte"
-	/>
+	<!-- 归档时间线骨架：Swup 切页过渡期间覆盖显示，内容就绪后淡出 -->
+	<div class="relative">
+		<div
+			class="mizuki-skeleton-wrapper mizuki-skeleton-overlay"
+			data-skeleton-for="archive-timeline-container"
+			data-skeleton-transition
+			aria-hidden="true"
+			hidden
+		>
+			<div class="card-base px-8 py-6">
+				<div class="mizuki-skeleton mizuki-skeleton-timeline__year"></div>
+				{[0, 1, 2, 3, 4].map(() => (
+					<div class="mizuki-skeleton-timeline__row">
+						<div class="mizuki-skeleton mizuki-skeleton-timeline__dot"></div>
+						<div class="mizuki-skeleton mizuki-skeleton-timeline__line" style="width: 55%"></div>
+					</div>
+				))}
+			</div>
+		</div>
+
+		<div
+			id="archive-timeline-container"
+			class="mizuki-skeleton-content"
+			data-skeleton-target
+		>
+			<!-- 修复：补全缺失的 tags 和 categories 属性 -->
+			<ArchivePanel
+				sortedPosts={posts}
+				tags={tags}
+				categories={categories}
+				client:only="svelte"
+			/>
+		</div>
+	</div>
 </MainGridLayout>

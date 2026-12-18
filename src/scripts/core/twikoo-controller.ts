@@ -123,6 +123,10 @@ async function initTwikoo(state: TwikooState) {
 			return;
 		}
 
+		// 懒加载场景：滚动到评论区时骨架可能已被首屏兜底隐藏，
+		// 这里重新 pend（显示骨架 + 挂观察器 + 重置兜底），避免加载期空白闪烁。
+		window.__mizukiSkeleton?.pend(mount);
+
 		// 清空挂载点，确保不残留上一页的评论 DOM
 		mount.innerHTML = "";
 
@@ -136,8 +140,10 @@ async function initTwikoo(state: TwikooState) {
 		state.initializedPath = path;
 		document.documentElement.setAttribute("data-twikoo-path", path);
 
-		// 渲染完成：移除评论区骨架
-		window.__mizukiSkeleton?.resolve(mount);
+		// 不能在此直接 resolve：init() 可能在 Tk DOM 落地前就返回，
+		// 立即隐藏骨架会造成「#tcomment 仍为空」的空白窗口。
+		// 交给 MutationObserver 检测 .tk-comments / .tk-submit 后再隐藏。
+		window.__mizukiSkeleton?.check(mount);
 	} catch (error) {
 		console.error("[Twikoo] 初始化失败:", error);
 	}
