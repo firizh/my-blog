@@ -27,19 +27,29 @@ const initialLayoutClass = defaultLayout === "grid" ? "grid-mode" : "list-mode";
 		hidden
 	>
 		<div class="mizuki-skeleton-group">
-			{[0, 1, 2].map(() => (
+			{[0, 1, 2, 3].map(() => (
 				<div class="mizuki-skeleton-card">
 					<div class="mizuki-skeleton-post">
-						<div class="mizuki-skeleton mizuki-skeleton-post__media"></div>
+						{/* 与真实 PostCard 同构：文字在前、封面在后；
+						    column-reverse 后手机端封面视觉在上、文字在下 */}
 						<div class="mizuki-skeleton-post__body">
-							<div class="mizuki-skeleton mizuki-skeleton--title mizuki-skeleton--line-short"></div>
-							<div class="mizuki-skeleton mizuki-skeleton--text mizuki-skeleton--line"></div>
-							<div class="mizuki-skeleton mizuki-skeleton--text mizuki-skeleton--line-short"></div>
+							<div class="mizuki-skeleton mizuki-skeleton-post__title"></div>
+							<div class="mizuki-skeleton mizuki-skeleton-post__title mizuki-skeleton-post__title--short"></div>
 							<div class="mizuki-skeleton-post__meta">
+								<div class="mizuki-skeleton"></div>
+								<div class="mizuki-skeleton"></div>
+								<div class="mizuki-skeleton"></div>
+							</div>
+							<div class="mizuki-skeleton mizuki-skeleton-post__excerpt"></div>
+							<div class="mizuki-skeleton mizuki-skeleton-post__excerpt mizuki-skeleton-post__excerpt--short"></div>
+							<div class="mizuki-skeleton-post__tags">
+								<div class="mizuki-skeleton"></div>
+								<div class="mizuki-skeleton"></div>
 								<div class="mizuki-skeleton"></div>
 								<div class="mizuki-skeleton"></div>
 							</div>
 						</div>
+						<div class="mizuki-skeleton mizuki-skeleton-post__media"></div>
 					</div>
 				</div>
 			))}

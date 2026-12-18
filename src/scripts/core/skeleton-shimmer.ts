@@ -157,10 +157,15 @@ export {};
 			});
 		}
 
-		// 8 秒兜底：防止骨架永久显示（每次 pend 重置）
+		// 8 秒兜底：防止骨架永久显示（每次 pend 重置）。
+		// 守卫容器同一性：Swup 快速切页时，旧定时器的 key 可能指向新页同 id 节点，
+		// 避免误隐藏新页骨架；若新页已重新 pend，也不会被旧定时器抢先收敛。
 		const key = container.id;
 		later(() => {
-			resolve(document.getElementById(key));
+			const current = document.getElementById(key);
+			if (current === container && state.pending.has(key)) {
+				resolve(container);
+			}
 		}, FALLBACK_MS);
 	}
 

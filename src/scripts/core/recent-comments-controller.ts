@@ -238,7 +238,7 @@ function buildItem(item: RecentComment, labels: Labels): HTMLAnchorElement {
 	return link;
 }
 
-/** 骨架淡出（复用 skeleton.css 的 wrapper 淡出类），与控制器 FADE_MS 对齐 */
+/** 骨架淡出（复用 main.css 中的 wrapper 淡出类），与控制器 FADE_MS 对齐 */
 function hideSkeleton(root: HTMLElement) {
 	const skeleton = root.querySelector<HTMLElement>("[data-rc-skeleton]");
 	if (skeleton && !skeleton.hidden) {

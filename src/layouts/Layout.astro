@@ -308,7 +308,8 @@ if (siteConfig.font) {
 		"banner-height": `${BANNER_HEIGHT}vh`,
 	}}
 >
-	@reference "../styles/main.css";
+	/* 仅引用 Tailwind 核心供 @apply 使用；引用 main.css 会把整份样式（含骨架）内联进 HTML，造成重复 */
+	@reference "tailwindcss";
 
 	@layer components {
 		@media (min-width: 1280px) {
@@ -388,6 +389,11 @@ if (siteConfig.font) {
 <!-- 骨架屏（Skeleton Shimmer）：文章列表 / 文章切换 / 评论区 -->
 <script>
 	import "../scripts/core/skeleton-shimmer";
+</script>
+
+<!-- 图片骨架：正文/封面/外链图片加载期扫光，load+error 双事件收敛 -->
+<script>
+	import "../scripts/core/image-skeleton-controller";
 </script>
 
 <!-- Vercount 浏览量(PV) / 访客数(UV)：兼容 Swup 无刷新切页重新上报计数 -->
