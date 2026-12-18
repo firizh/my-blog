@@ -366,6 +366,15 @@ export const ja: Translation = {
 	[Key.guestbook]: "ゲストブック",
 	[Key.guestbookSubtitle]: "ようこそ！ご意見・ご質問など、お気軽にメッセージを残してください。",
 
+	// 最近のコメントカード
+	[Key.recentComments]: "最近のコメント",
+	[Key.recentCommentsJustNow]: "たった今",
+	[Key.recentCommentsMinutesAgo]: "分前",
+	[Key.recentCommentsHoursAgo]: "時間前",
+	[Key.recentCommentsDaysAgo]: "日前",
+	[Key.recentCommentsEmpty]: "最近のコメントはありません",
+	[Key.recentCommentsError]: "コメントを読み込めませんでした",
+
 	// レイアウト切り替えボタン
 	[Key.switchToGridMode]: "グリッド表示に切り替え",
 	[Key.switchToListMode]: "リスト表示に切り替え",

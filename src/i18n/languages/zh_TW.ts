@@ -352,6 +352,15 @@ export const zh_TW: Translation = {
 	[Key.guestbook]: "留言板",
 	[Key.guestbookSubtitle]: "歡迎留下你的足跡～有任何建議、問題或想聊的話題，都可以在這裡留言",
 
+	// 最新評論卡片
+	[Key.recentComments]: "最新評論",
+	[Key.recentCommentsJustNow]: "剛剛",
+	[Key.recentCommentsMinutesAgo]: "分鐘前",
+	[Key.recentCommentsHoursAgo]: "小時前",
+	[Key.recentCommentsDaysAgo]: "天前",
+	[Key.recentCommentsEmpty]: "暫無最新評論",
+	[Key.recentCommentsError]: "評論載入失敗",
+
 	// 布局切換按鈕
 	[Key.switchToGridMode]: "切換到網格模式",
 	[Key.switchToListMode]: "切換到列表模式",

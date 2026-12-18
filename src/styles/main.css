@@ -15,6 +15,8 @@
 @import "./skeleton.css";
 /* 导入 Vercount 浏览量 / 访客数统计样式 */
 @import "./vercount.css";
+/* 导入「最新评论」侧边栏卡片样式 */
+@import "./recent-comments.css";
 /* 加密内容样式已移除，现在直接使用非加密文章的样式 */
 
 @plugin "@tailwindcss/typography";

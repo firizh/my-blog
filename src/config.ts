@@ -564,11 +564,21 @@ export const sidebarLayoutConfig: SidebarLayoutConfig = {
 			// 动画延迟时间
 			animationDelay: 250,
 		},
+		{
+			// 组件类型：最新评论（Twikoo getRecentComments，数据由前端控制器填充）
+			type: "recent-comments",
+			// 组件位置：顶部区，紧跟资料/公告/标签之后
+			position: "top",
+			// CSS 类名
+			class: "onload-animation",
+			// 动画延迟时间
+			animationDelay: 300,
+		},
 	],
 
 	// 侧栏组件布局配置
 	components: {
-		left: ["profile", "announcement", "tags", "card-toc"],
+		left: ["profile", "announcement", "tags", "recent-comments", "card-toc"],
 		right: ["site-stats", "calendar", "categories", "music-sidebar"],
 		drawer: [
 			"profile",
@@ -576,6 +586,7 @@ export const sidebarLayoutConfig: SidebarLayoutConfig = {
 			"music-sidebar",
 			"categories",
 			"tags",
+			"recent-comments",
 		],
 	},
 

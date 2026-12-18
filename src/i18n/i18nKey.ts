@@ -340,6 +340,15 @@ enum I18nKey {
 	guestbook = "guestbook",
 	guestbookSubtitle = "guestbookSubtitle",
 
+	// 最新评论卡片
+	recentComments = "recentComments",
+	recentCommentsJustNow = "recentCommentsJustNow",
+	recentCommentsMinutesAgo = "recentCommentsMinutesAgo",
+	recentCommentsHoursAgo = "recentCommentsHoursAgo",
+	recentCommentsDaysAgo = "recentCommentsDaysAgo",
+	recentCommentsEmpty = "recentCommentsEmpty",
+	recentCommentsError = "recentCommentsError",
+
 	// 布局切换按钮
 	switchToGridMode = "switchToGridMode",
 	switchToListMode = "switchToListMode",

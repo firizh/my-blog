@@ -1,0 +1,69 @@
+---
+import I18nKey from "../../../i18n/i18nKey";
+import { i18n } from "../../../i18n/translation";
+import { commentConfig } from "../../../config";
+import WidgetLayout from "../common/WidgetLayout.astro";
+
+const twikooEndpoint = commentConfig.twikoo?.envId ?? "https://twikoo.irisfish.qzz.io";
+
+interface Props {
+	class?: string;
+	style?: string;
+}
+const className = Astro.props.class;
+const style = Astro.props.style;
+
+const RECENT_COUNT = 5;
+
+// 文案与配置通过 data 属性注入，交给纯前端控制器使用（与 Twikoo 卡片注入方式一致）
+const labels = {
+	justNow: i18n(I18nKey.recentCommentsJustNow),
+	minutesAgo: i18n(I18nKey.recentCommentsMinutesAgo),
+	hoursAgo: i18n(I18nKey.recentCommentsHoursAgo),
+	daysAgo: i18n(I18nKey.recentCommentsDaysAgo),
+	empty: i18n(I18nKey.recentCommentsEmpty),
+	error: i18n(I18nKey.recentCommentsError),
+};
+---
+
+<WidgetLayout
+	name={i18n(I18nKey.recentComments)}
+	id="recent-comments"
+	class={className}
+	style={style}
+>
+	<div
+		class="recent-comments-root"
+		data-recent-comments-root
+		data-rc-endpoint={twikooEndpoint}
+		data-rc-pagesize={RECENT_COUNT}
+		data-rc-labels={JSON.stringify(labels)}
+	>
+		<!-- 骨架占位：5 行圆头像 + 文字条，加载完成后由控制器淡出 -->
+		<div
+			class="mizuki-skeleton-wrapper rc-skeleton"
+			data-rc-skeleton
+			aria-hidden="true"
+		>
+			<div class="rc-skeleton-group">
+				{
+					Array.from({ length: RECENT_COUNT }).map(() => (
+						<div class="rc-skeleton-row">
+							<div class="mizuki-skeleton mizuki-skeleton--avatar rc-skeleton-avatar" />
+							<div class="rc-skeleton-lines">
+								<div class="mizuki-skeleton mizuki-skeleton--text rc-skeleton-nick" />
+								<div class="mizuki-skeleton mizuki-skeleton--text rc-skeleton-text" />
+							</div>
+						</div>
+					))
+				}
+			</div>
+		</div>
+
+		<!-- 真实列表：控制器填充；初始隐藏避免空窗闪烁 -->
+		<div class="rc-list" data-rc-list data-skeleton-pending="true" hidden></div>
+
+		<!-- 空状态 / 容错提示 -->
+		<div class="rc-empty" data-rc-empty hidden>{labels.empty}</div>
+	</div>
+</WidgetLayout>

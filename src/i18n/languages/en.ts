@@ -363,6 +363,15 @@ export const en: Translation = {
 	[Key.guestbook]: "Guestbook",
 	[Key.guestbookSubtitle]: "Welcome! Feel free to leave a message, share your thoughts or ask any questions.",
 
+	// Recent comments card
+	[Key.recentComments]: "Recent Comments",
+	[Key.recentCommentsJustNow]: "just now",
+	[Key.recentCommentsMinutesAgo]: "min ago",
+	[Key.recentCommentsHoursAgo]: "h ago",
+	[Key.recentCommentsDaysAgo]: "d ago",
+	[Key.recentCommentsEmpty]: "No recent comments yet",
+	[Key.recentCommentsError]: "Failed to load comments",
+
 	// Layout Switch Button
 	[Key.switchToGridMode]: "Switch to Grid Mode",
 	[Key.switchToListMode]: "Switch to List Mode",

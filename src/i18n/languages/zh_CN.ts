@@ -350,6 +350,15 @@ export const zh_CN: Translation = {
 	[Key.guestbook]: "留言板",
 	[Key.guestbookSubtitle]: "欢迎留下你的足迹～有任何建议、问题或想聊的话题，都可以在这里留言",
 
+	// 最新评论卡片
+	[Key.recentComments]: "最新评论",
+	[Key.recentCommentsJustNow]: "刚刚",
+	[Key.recentCommentsMinutesAgo]: "分钟前",
+	[Key.recentCommentsHoursAgo]: "小时前",
+	[Key.recentCommentsDaysAgo]: "天前",
+	[Key.recentCommentsEmpty]: "暂无最新评论",
+	[Key.recentCommentsError]: "评论加载失败",
+
 	// 布局切换按钮
 	[Key.switchToGridMode]: "切换到网格模式",
 	[Key.switchToListMode]: "切换到列表模式",
