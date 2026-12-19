@@ -31,7 +31,7 @@ const commentEnabled = data.comment ?? true;
 
 {
 	commentConfig?.enable && commentEnabled && (
-		<div class="card-base p-6 mb-4">
+		<div class="card-base px-6 pt-6 pb-12 md:pb-6 mb-4">
 			{commentService === "twikoo" && <Twikoo path={path} />}
 			{commentService === "giscus" && <Giscus path={path} />}
 			{commentService === "" && null}

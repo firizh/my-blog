@@ -45,7 +45,10 @@ declare global {
 export {};
 
 (function () {
-	const FALLBACK_MS = 8000;
+	/** 评论区兜底：Twikoo 客户端异常时也要隐藏，不允许永久残留 */
+	const FALLBACK_MS = 4000;
+	/** 列表 / 归档骨架兜底：HTML 替换后应尽快收敛，避免盖住真实内容 */
+	const LIST_FALLBACK_MS = 1800;
 	/** 骨架淡出时长，需与 CSS 中 .mizuki-skeleton-wrapper--hiding 的 transition 对齐 */
 	const FADE_MS = 240;
 
@@ -71,16 +74,6 @@ export {};
 		state.timers.clear();
 	}
 
-	/** 注册一个受管的定时器 */
-	function later(fn: () => void, ms: number) {
-		const id = setTimeout(() => {
-			state.timers.delete(id);
-			fn();
-		}, ms);
-		state.timers.add(id);
-		return id;
-	}
-
 	/** 断开观察器（不销毁实例，便于复用） */
 	function disconnectObserver() {
 		state.observer?.disconnect();
@@ -100,7 +93,15 @@ export {};
 		return null;
 	}
 
-	/** 标记内容已就绪：平滑淡出后移除对应骨架 */
+	/** 强制隐藏骨架：hidden + display:none，杜绝任何情况下的永久残留 */
+	function forceHide(wrapper: HTMLElement) {
+		wrapper.hidden = true;
+		wrapper.style.display = "none";
+		wrapper.setAttribute("aria-hidden", "true");
+		wrapper.classList.remove("mizuki-skeleton-wrapper--hiding");
+	}
+
+	/** 标记内容已就绪：平滑淡出后强制隐藏对应骨架 */
 	function resolve(container: HTMLElement | null) {
 		if (!container || !container.isConnected) {
 			return;
@@ -112,13 +113,12 @@ export {};
 			const existing = state.fades.get(wrapper);
 			if (existing) {
 				clearTimeout(existing);
-				state.timers.delete(existing);
 			}
-			const fade = later(() => {
+			// 用原生定时器而非受管 later()：切页 clearTimers 时也不取消淡出收敛，
+			// 保证骨架一定会被隐藏（这是卡死 Bug 的核心修复点之一）。
+			const fade = setTimeout(() => {
 				state.fades.delete(wrapper);
-				wrapper.hidden = true;
-				wrapper.setAttribute("aria-hidden", "true");
-				wrapper.classList.remove("mizuki-skeleton-wrapper--hiding");
+				forceHide(wrapper);
 			}, FADE_MS);
 			state.fades.set(wrapper, fade);
 		}
@@ -137,36 +137,41 @@ export {};
 			const fade = state.fades.get(wrapper);
 			if (fade) {
 				clearTimeout(fade);
-				state.timers.delete(fade);
 				state.fades.delete(wrapper);
 			}
 			wrapper.classList.remove("mizuki-skeleton-wrapper--hiding");
 			wrapper.hidden = false;
+			// 复原 resolve 中 forceHide 写入的 inline display:none
+			wrapper.style.display = "";
 			wrapper.removeAttribute("aria-hidden");
 		}
 		container.setAttribute("data-skeleton-pending", "true");
 		state.pending.set(container.id, true);
 
 		// 懒加载场景下 pend 可能发生在 observeAll 之后（如 Twikoo 滚动触发），
-		// 这里补挂该容器的观察，确保 Tk DOM 落地时能触发 check。
-		if (state.observer) {
-			state.observer.observe(container, {
-				childList: true,
-				subtree: true,
-				attributes: false,
-			});
-		}
+		// 这里确保观察器存在并补挂该容器，保证 Tk DOM 落地时能触发 check。
+		// 用 ensureObserver() 而非仅判断 state.observer：beforeunload 会置空实例，
+		// 若此时重新 pend，必须有实例才能观测，否则骨架只能等兜底定时器收敛。
+		ensureObserver().observe(container, {
+			childList: true,
+			subtree: true,
+			attributes: false,
+		});
 
-		// 8 秒兜底：防止骨架永久显示（每次 pend 重置）。
+		// 兜底定时器：防止骨架永久显示（每次 pend 重置）。
+		// 用原生 setTimeout 而非 later()：不受切页 clearTimers 影响，绝对可靠。
+		// 列表 / 归档骨架用更短的 LIST_FALLBACK_MS，HTML 替换后应尽快收敛。
 		// 守卫容器同一性：Swup 快速切页时，旧定时器的 key 可能指向新页同 id 节点，
 		// 避免误隐藏新页骨架；若新页已重新 pend，也不会被旧定时器抢先收敛。
 		const key = container.id;
-		later(() => {
+		const isTransition = container.hasAttribute("data-skeleton-transition");
+		const timeout = isTransition ? LIST_FALLBACK_MS : FALLBACK_MS;
+		setTimeout(() => {
 			const current = document.getElementById(key);
 			if (current === container && state.pending.has(key)) {
 				resolve(container);
 			}
-		}, FALLBACK_MS);
+		}, timeout);
 	}
 
 	// ---------- 内容就绪判定 ----------
@@ -174,15 +179,17 @@ export {};
 	 * 判定容器内容是否已加载完成。
 	 */
 	function isContentReady(container: HTMLElement): boolean {
-		// 评论区：必须等 Twikoo 真正渲染出列表或提交框，不能只看 childElementCount。
-		// Twikoo 的 init() 可能在 DOM 落地前就 resolve，仅凭子节点数会提前隐藏骨架，
-		// 造成「#tcomment 仍为空 → 骨架已消失」的空白闪烁。
+		// 评论区：必须等 Twikoo 真正渲染出可识别节点，不能只看 childElementCount。
+		// Twikoo 2.0 在「暂无评论」时渲染的是 .tk-comments-no / .tk-footer，
+		// 而无评论的文章页可能只有 .tk-submit；任一出现即代表评论区已就绪。
 		if (container.id === "tcomment") {
 			return Boolean(
-				container.querySelector(".tk-comments, .tk-submit"),
+				container.querySelector(
+					".tk-comments, .tk-submit, .tk-comments-no, .tk-footer",
+				),
 			);
 		}
-		// 列表 / 文章：至少有一个子节点
+		// 列表 / 文章 / 归档：至少有一个子节点
 		return container.childElementCount > 0;
 	}
 
@@ -214,6 +221,22 @@ export {};
 		if (!container || !container.isConnected) {
 			return;
 		}
+		// 列表 / 归档过渡骨架：SSR HTML 已在 DOM 中，内容节点到位即收敛。
+		// 不再等待图片 load——封面的加载由独立图片骨架负责，避免外链大图卡死整块列表。
+		if (container.hasAttribute("data-skeleton-transition")) {
+			if (isContentReady(container)) {
+				resolve(container);
+			}
+			return;
+		}
+		// 评论区骨架：Twikoo 节点到位即收敛，头像外链图不阻塞（防卡死）。
+		if (container.id === "tcomment") {
+			if (isContentReady(container)) {
+				resolve(container);
+			}
+			return;
+		}
+		// 其他容器：内容 + 视口内图片都就绪才收敛
 		if (isContentReady(container) && imagesSettled(container)) {
 			resolve(container);
 		}
@@ -302,9 +325,11 @@ export {};
 			if (!el.id) {
 				continue;
 			}
-			// 过渡型容器：等内容与图片真正就绪后再淡出
+			// 过渡型容器：被 pend 过（切页中）就尝试收敛。
+			// 用 pending 状态而非 swupTransition 标志判定——后者会被首次 hook 调用
+			// 置为 false，导致 page:view / visit:end 的后续收敛失效（卡死成因之一）。
 			if (el.hasAttribute("data-skeleton-transition")) {
-				if (state.swupTransition) {
+				if (state.pending.has(el.id)) {
 					check(el);
 				}
 				continue;
@@ -332,6 +357,10 @@ export {};
 		window.swup.hooks.on("visit:start", onLeave);
 		// 内容替换前显示骨架：必须在 hook 中注册，mizuki:page:loaded 太晚
 		window.swup.hooks.on("content:replace", onTransitionStart);
+		// 新 DOM 已在 content:replace 就位；page:view / visit:end 立即收敛过渡骨架。
+		// 主页无评论容器，mizuki:page:loaded 不派发，必须靠这两个 hook 兜底收敛。
+		window.swup.hooks.on("page:view", onPageReady);
+		window.swup.hooks.on("visit:end", onPageReady);
 		return true;
 	}
 
@@ -346,9 +375,11 @@ export {};
 			return;
 		}
 		state.containerObserverBound = true;
-		let lastPath = window.location.pathname;
+		// 用 pathname + search 作为标识：/?page=3 与 / 的 pathname 相同，
+		// 仅比较 pathname 会漏掉分页切换，导致切页骨架永不收敛。
+		let lastPath = window.location.pathname + window.location.search;
 		state.containerObserver = new MutationObserver(() => {
-			const path = window.location.pathname;
+			const path = window.location.pathname + window.location.search;
 			if (path === lastPath) {
 				return;
 			}

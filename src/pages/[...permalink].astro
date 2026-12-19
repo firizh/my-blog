@@ -270,9 +270,7 @@ const jsonLd = {
 		</div>
 	</div>
 
-	<!-- 评论 -->
-	<Comment post={entry} />
-
+	<!-- 距离上次编辑：正文末尾、评论区上方 -->
 	{
 		siteConfig.showLastModified && (
 			<LastModified
@@ -280,6 +278,9 @@ const jsonLd = {
 			/>
 		)
 	}
+
+	<!-- 评论 -->
+	<Comment post={entry} />
 
 	<PostNavigation
 		prevSlug={entry.data.nextSlug}
