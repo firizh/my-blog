@@ -25,7 +25,7 @@ const SITE_LANG = "zh_CN"; // 语言代码，例如：'en', 'zh_CN', 'ja' 等。
 const SITE_TIMEZONE = 8; //设置你的网站时区 from -12 to 12 default in UTC+8
 export const siteConfig: SiteConfig = {
 	title: "鱼水酱の小窝q(≧▽≦q)",
-	subtitle: "ヾ(≧▽≦*)o",
+	subtitle: "FishH2O",
 	siteURL: "https://www.irisfish.qzz.io/", // 请替换为你的站点URL，以斜杠结尾
 	siteStartDate: "2026-07-14", // 站点开始运行日期，用于站点统计组件计算运行天数
 
@@ -578,7 +578,13 @@ export const sidebarLayoutConfig: SidebarLayoutConfig = {
 
 	// 侧栏组件布局配置
 	components: {
-		left: ["profile", "announcement", "tags", "recent-comments", "card-toc"],
+		left: [
+			"profile",
+			"announcement",
+			"tags",
+			"recent-comments",
+			"card-toc",
+		],
 		right: ["site-stats", "calendar", "categories", "music-sidebar"],
 		drawer: [
 			"profile",
